@@ -209,6 +209,39 @@ describe GPM do
       end
     end
 
+    # GPM sends the pointer position on connect when MOVE is in the event mask
+    # (the default), so there is normally an event ahead of the first reply.
+    it "skips events queued ahead of the reply and leaves them to get_event" do
+      with_server do |server, path|
+        gpm = GPM.new(file: path)
+        peer, _ = accept_handshake(server)
+        first = event(GPM::Buttons::None, GPM::Types::MOVE)
+        second = event(GPM::Buttons::LEFT, GPM::Types::DRAG | GPM::Types::SINGLE | GPM::Types::MOTION)
+        reply = event(GPM::Buttons::None, GPM::Types.new(2))
+        third = event(GPM::Buttons::LEFT, GPM::Types::UP | GPM::Types::SINGLE)
+        {first, second, reply, third}.each { |e| peer.write encode(e) }
+        gpm.request(GPM::Request::SNAPSHOT).should eq(reply)
+        gpm.get_event.should eq(first)
+        gpm.get_event.should eq(second)
+        gpm.get_event.should eq(third)
+        gpm.stop
+      end
+    end
+
+    it "returns nil if the connection closes before the reply" do
+      with_server do |server, path|
+        gpm = GPM.new(file: path)
+        peer, _ = accept_handshake(server)
+        queued = event(GPM::Buttons::None, GPM::Types::MOVE)
+        peer.write encode(queued)
+        peer.close_write
+        gpm.request(GPM::Request::BUTTONS).should be_nil
+        gpm.get_event.should eq(queued)
+        gpm.get_event.should be_nil
+        gpm.stop
+      end
+    end
+
     it "does not wait for a reply to requests GPM never answers" do
       with_server do |server, path|
         gpm = GPM.new(file: path)

@@ -206,6 +206,10 @@ class GPM
   getter config : Config
   property magic : UInt32
 
+  # Regular events that `request` read while looking for its reply, to be
+  # handed out by `get_event` before it reads from the socket again.
+  @pending = Deque(Event).new
+
   # Connects to GPM and sends `config` as the connection handshake, so event
   # masks, modifier bounds and the console can be chosen before the first
   # event is delivered.
@@ -261,14 +265,33 @@ class GPM
   # rather than event flags. CONFIG and NOPASTE are not answered, so `nil` is
   # returned without reading from the socket.
   #
-  # The reply shares the stream with regular events, so an event that was
-  # already queued when the request was sent is returned ahead of the reply.
+  # The reply shares the stream with regular events. In particular, GPM sends
+  # the pointer position right after connecting if `event_mask` has `MOVE`.
+  # Events that arrive ahead of the reply are kept for `get_event`.
+  #
+  # Returns `nil` if the connection closes before the reply. Do not call this
+  # while another fiber is blocked in `get_event`: that fiber would compete
+  # for the reply.
   def request(request : Request) : Event?
     send_config @config.copy_with(pid: 0, vc: request.value)
     case request
-    in .snapshot?, .buttons? then get_event
+    in .snapshot?, .buttons? then read_reply
     in .config?, .nopaste?   then nil
     end
+  end
+
+  private def read_reply : Event?
+    while event = read_event(@socket)
+      return event if reply? event
+      @pending << event
+    end
+  end
+
+  # Replies have the bare number of mouse buttons, 2 or 3, as their type. No
+  # regular event does: `DRAG` always comes with `MOTION` and a click bit, and
+  # never together with `MOVE`.
+  private def reply?(event : Event) : Bool
+    event.types.value.in?(2, 3)
   end
 
   # Reads a naturally-aligned field of `type` out of `ptr` at `offset`. GPM
@@ -281,10 +304,16 @@ class GPM
 
   # Reads one event from the socket. Returns `nil` once the connection is
   # closed (e.g. GPM exits), so callers can use `while e = gpm.get_event`.
-  #
+  def get_event(raw = @socket)
+    if raw.same?(@socket) && (event = @pending.shift?)
+      return event
+    end
+    read_event raw
+  end
+
   # Pulls the whole 28-byte Gpm_Event struct with one `read_fully` and decodes
   # fields from that stack buffer, instead of a buffered read per field.
-  def get_event(raw = @socket)
+  private def read_event(raw) : Event?
     # A daemon built with GPM_USE_MAGIC prefixes every event with the magic
     # word, exactly as it expects one before the connect struct.
     if @use_magic
@@ -326,6 +355,7 @@ class GPM
 
   def stop
     # Idempotent: calling stop twice is harmless.
+    @pending.clear
     @socket.close
   end
 end
