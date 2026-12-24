@@ -1,7 +1,7 @@
 require "socket"
 
 class GPM
-  VERSION = "2.1.0"
+  VERSION = "2.1.1"
 
   USE_MAGIC = false
   MAGIC     = 0x47706D4Cu32
