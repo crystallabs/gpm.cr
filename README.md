@@ -60,8 +60,9 @@ while e = gpm.get_event
 end
 ```
 
-The connection config (event masks, modifier bounds, console) can be passed to the constructor and replaced later;
-assigning `gpm.config = ...` resends it to GPM:
+The connection config (event masks, modifier bounds, console) can be passed to the constructor. Assigning
+`gpm.config = ...` later resends it to GPM, which applies the new masks and modifier bounds; the console is fixed when
+connecting:
 
 ```crystal
 gpm = GPM.new(config: GPM::Config.new(event_mask: GPM::Types::DOWN | GPM::Types::UP))

@@ -231,6 +231,9 @@ class GPM
   # Replaces the connection's config and pushes it to GPM: the daemon treats
   # a `Gpm_Connect` with a non-zero pid written on an open connection as the
   # new configuration for it.
+  #
+  # Changing `vc` this way has no effect: GPM assigns the connection to a
+  # console when it is made. Open a new connection to use another console.
   def config=(@config : Config)
     send_config
   end
