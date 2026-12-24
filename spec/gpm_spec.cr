@@ -299,5 +299,11 @@ describe GPM do
       event(GPM::Buttons::None, GPM::Types::MOVE).moved?.should be_true
       event(GPM::Buttons::LEFT, GPM::Types::DRAG).moved?.should be_true
     end
+
+    it "does not classify pure wheel motion as pointer motion" do
+      event(GPM::Buttons::None, GPM::Types::MOVE, wdy: 1_i16).moved?.should be_false
+      event(GPM::Buttons::None, GPM::Types::MOVE, wdx: 1_i16).moved?.should be_false
+      event(GPM::Buttons::None, GPM::Types::MOVE, dx: 1_i16, wdy: 1_i16).moved?.should be_true
+    end
   end
 end

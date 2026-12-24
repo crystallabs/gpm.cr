@@ -191,9 +191,12 @@ class GPM
       types.up?
     end
 
-    # Pointer motion (a bare move, or a drag with a button held).
+    # Pointer motion (a bare move, or a drag with a button held). GPM also
+    # types wheel motion as `MOVE`/`DRAG`; that only counts as pointer motion
+    # if the pointer was displaced as well.
     def moved? : Bool
-      types.move? || types.drag?
+      return false unless types.move? || types.drag?
+      (wdx == 0 && wdy == 0) || dx != 0 || dy != 0
     end
   end
 
