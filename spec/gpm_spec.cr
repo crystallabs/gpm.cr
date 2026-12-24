@@ -94,6 +94,17 @@ describe GPM do
       end
     end
 
+    it "accepts complemented (negative) masks" do
+      with_server do |server, path|
+        gpm = GPM.new(file: path, config: GPM::Config.new(event_mask: ~GPM::Types::MOVE, default_mask: ~GPM::Types::None))
+        _, handshake = accept_handshake(server)
+        sent = decode_config(handshake)
+        sent.event_mask.value.should eq(0xfffe)
+        sent.default_mask.value.should eq(0xffff)
+        gpm.stop
+      end
+    end
+
     it "prefixes the handshake with the magic word when use_magic is set" do
       with_server do |server, path|
         gpm = GPM.new(file: path, use_magic: true)

@@ -232,12 +232,15 @@ class GPM
 
     # Trailing numbers are each field's cumulative byte END-offset in the
     # default (no-magic) layout. A leading 4-byte magic prefix shifts all by +4.
-    buffer.write_bytes config.event_mask.value.to_u16, ENDIAN   # u16 -> ends @ 2
-    buffer.write_bytes config.default_mask.value.to_u16, ENDIAN # u16 -> ends @ 4
-    buffer.write_bytes config.min_mod, ENDIAN                   # u16 -> ends @ 6
-    buffer.write_bytes config.max_mod, ENDIAN                   # u16 -> ends @ 8
-    buffer.write_bytes config.pid, ENDIAN                       # i32 -> ends @ 12
-    buffer.write_bytes config.vc, ENDIAN                        # i32 -> ends @ 16
+    #
+    # The masks are truncated with `to_u16!`, like the C struct assignment:
+    # complemented flags (`~Types::MOVE`) are negative and `to_u16` would raise.
+    buffer.write_bytes config.event_mask.value.to_u16!, ENDIAN   # u16 -> ends @ 2
+    buffer.write_bytes config.default_mask.value.to_u16!, ENDIAN # u16 -> ends @ 4
+    buffer.write_bytes config.min_mod, ENDIAN                    # u16 -> ends @ 6
+    buffer.write_bytes config.max_mod, ENDIAN                    # u16 -> ends @ 8
+    buffer.write_bytes config.pid, ENDIAN                        # i32 -> ends @ 12
+    buffer.write_bytes config.vc, ENDIAN                         # i32 -> ends @ 16
 
     socket.write buffer.to_slice
   end
