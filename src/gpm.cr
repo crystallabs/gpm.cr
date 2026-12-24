@@ -281,7 +281,7 @@ class GPM
   end
 
   private def read_reply : Event?
-    while event = read_event(@socket)
+    while event = read_event(@socket, allow_bare: true)
       return event if reply? event
       @pending << event
     end
@@ -313,20 +313,28 @@ class GPM
 
   # Pulls the whole 28-byte Gpm_Event struct with one `read_fully` and decodes
   # fields from that stack buffer, instead of a buffered read per field.
-  private def read_event(raw) : Event?
-    # A daemon built with GPM_USE_MAGIC prefixes every event with the magic
-    # word, exactly as it expects one before the connect struct.
-    if @use_magic
-      magic = raw.read_bytes UInt32, ENDIAN
-      raise IO::Error.new "GPM protocol error: expected magic #{@magic.to_s(16)}, got #{magic.to_s(16)}" unless magic == @magic
-    end
-
+  private def read_event(raw, allow_bare = false) : Event?
     # Int32[7] (28 bytes) forces 4-byte alignment so every multi-byte field
     # below is aligned. ENDIAN is SystemEndian, matching how GPM writes the
     # struct, so each typed-pointer read is equivalent to `ENDIAN.decode`.
     storage = uninitialized Int32[7]
     ptr = storage.to_unsafe.as(UInt8*)
-    raw.read_fully(Slice.new(ptr, 28))
+    filled = 0
+
+    # A daemon built with GPM_USE_MAGIC prefixes every event with the magic
+    # word, exactly as it expects one before the connect struct. Replies to
+    # requests are the exception: it writes those bare, so with `allow_bare` a
+    # word that isn't the magic is taken as the start of the struct itself.
+    if @use_magic
+      raw.read_fully(Slice.new(ptr, 4))
+      magic = read_field(ptr, 0, UInt32)
+      if magic != @magic
+        raise IO::Error.new "GPM protocol error: expected magic #{@magic.to_s(16)}, got #{magic.to_s(16)}" unless allow_bare
+        filled = 4
+      end
+    end
+
+    raw.read_fully(Slice.new(ptr + filled, 28 - filled))
 
     Event.new(
       Buttons.new(ptr[0]),        # raw[0]

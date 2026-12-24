@@ -228,6 +228,23 @@ describe GPM do
       end
     end
 
+    # The daemon's processRequest writes the reply without the magic word, even
+    # when built with GPM_USE_MAGIC.
+    it "reads the unprefixed reply when use_magic is set" do
+      with_server do |server, path|
+        gpm = GPM.new(file: path, use_magic: true)
+        peer, _ = accept_handshake(server, 20)
+        queued = event(GPM::Buttons::None, GPM::Types::MOVE)
+        reply = event(GPM::Buttons::LEFT, GPM::Types.new(3))
+        peer.write_bytes GPM::MAGIC, GPM::ENDIAN
+        peer.write encode(queued)
+        peer.write encode(reply)
+        gpm.request(GPM::Request::SNAPSHOT).should eq(reply)
+        gpm.get_event.should eq(queued)
+        gpm.stop
+      end
+    end
+
     it "returns nil if the connection closes before the reply" do
       with_server do |server, path|
         gpm = GPM.new(file: path)
