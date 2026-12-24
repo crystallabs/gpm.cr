@@ -1,15 +1,16 @@
 require "./spec_helper"
 
-private def event(buttons : GPM::Buttons, types : GPM::Types, modifiers : GPM::Modifiers = GPM::Modifiers::None)
+private def event(buttons : GPM::Buttons, types : GPM::Types, modifiers : GPM::Modifiers = GPM::Modifiers::None,
+                  dx = 0_i16, wdx = 0_i16, wdy = 0_i16)
   GPM::Event.new(
     buttons, modifiers,
     1_u16,          # vc
-    0_i16, 0_i16,   # dx, dy
+    dx, 0_i16,      # dx, dy
     10_i16, 20_i16, # x, y
     types,
     1, # clicks
     GPM::Margins::None,
-    0_i16, 0_i16 # wdx, wdy
+    wdx, wdy
   )
 end
 
@@ -278,6 +279,20 @@ describe GPM do
       up.wheel?.should be_true
       down = event(GPM::Buttons::DOWN, GPM::Types::DOWN)
       down.wheel_down?.should be_true
+    end
+
+    it "classifies wheel motion reported only through wdy" do
+      up = event(GPM::Buttons::None, GPM::Types::MOVE, wdy: 1_i16)
+      up.wheel_up?.should be_true
+      up.wheel_down?.should be_false
+      down = event(GPM::Buttons::None, GPM::Types::MOVE, wdy: -1_i16)
+      down.wheel_down?.should be_true
+      down.wheel_up?.should be_false
+    end
+
+    it "does not count the release of a wheel button as another scroll step" do
+      event(GPM::Buttons::UP, GPM::Types::UP | GPM::Types::SINGLE).wheel?.should be_false
+      event(GPM::Buttons::DOWN, GPM::Types::UP | GPM::Types::SINGLE).wheel?.should be_false
     end
 
     it "classifies motion and drag" do

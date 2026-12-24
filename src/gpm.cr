@@ -166,13 +166,16 @@ class GPM
       buttons.right?
     end
 
-    # Scroll-wheel motion (GPM reports it through the `UP`/`DOWN` button bits).
+    # Vertical scroll-wheel motion. Most mouse drivers (e.g. imps2) report it
+    # only through `wdy`, positive meaning up, with no button set. The ms3
+    # driver, and daemons predating `wdy`, set the `UP`/`DOWN` button bits,
+    # which GPM then also "releases"; that release is not another scroll step.
     def wheel_up? : Bool
-      buttons.up?
+      wdy > 0 || (buttons.up? && !types.up?)
     end
 
     def wheel_down? : Bool
-      buttons.down?
+      wdy < 0 || (buttons.down? && !types.up?)
     end
 
     def wheel? : Bool
