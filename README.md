@@ -30,7 +30,11 @@ wdy : Delta (change) of mouse wheel, vertical
 We can also request information from GPM. This is done by writing the config structure into the socket, in which the
 process PID field is set to 0 and the vc (virtual console) number field is set to the number/ID of request.
 There are 4 requests available in enum `Request`: snapshot, buttons, config, nopaste. `GPM#request` sends one and
-returns the reply event for snapshot and buttons (the other two are not answered).
+returns the reply event for snapshot and buttons (the other two are not answered). Regular events that arrive ahead of
+the reply are kept and returned by the following `get_event` calls.
+
+Vertical wheel motion is best checked with `Event#wheel_up?` and `Event#wheel_down?`, since depending on the mouse driver
+GPM reports it through `wdy` (positive is up), the up/down buttons, or both.
 
 ## Installation
 

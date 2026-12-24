@@ -107,8 +107,9 @@ class GPM
     # Number of the virtual console the process is running on, or 0 if it
     # can't be determined (stdio redirected, running under X/ssh, non-Linux).
     #
-    # Mirrors libgpm's `Gpm_Open`: the first of stdin/stdout/stderr that is a
-    # tty decides, and both `/dev/ttyN` and `/dev/vc/N` names are recognized.
+    # Like libgpm's `Gpm_Open`, checks stdin, stdout and stderr in that order
+    # and recognizes both `/dev/ttyN` and `/dev/vc/N` names. Unlike it, a tty
+    # that isn't a virtual console (e.g. a pty) is skipped, not misparsed.
     # The link is resolved through `/proc` because Crystal has no `ttyname`.
     def self.current_vc : Int32
       {0, 1, 2}.each do |fileno|
